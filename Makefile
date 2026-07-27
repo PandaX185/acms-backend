@@ -40,7 +40,7 @@ db-push: ## Push schema changes to database
 db-generate: ## Generate Drizzle migration files
 	npm run db:generate
 
-db-migrate: ## Run pending migrations
+db-migrate: db-generate ## Generate migrations then apply
 	npm run db:migrate
 
 db-studio: ## Open Drizzle Studio (browser UI)
@@ -90,4 +90,4 @@ logs: ## Tail docker logs
 	$(DOCKER_COMPOSE) logs -f
 
 psql: ## Open psql shell
-	$(DOCKER_COMPOSE) exec db psql -U acms -d acms
+	$(DOCKER_COMPOSE) exec postgres psql -U acms -d acms
