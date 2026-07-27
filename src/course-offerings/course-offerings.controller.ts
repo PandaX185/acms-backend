@@ -9,19 +9,27 @@ import {
   Query,
   UseGuards,
   ParseUUIDPipe,
+  Req,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { CourseOfferingsService } from './course-offerings.service';
 import { CreateCourseOfferingDto, UpdateCourseOfferingDto } from './dto/course-offering.dto';
 import { RolesGuard, Roles } from '../auth/guards/roles.guard';
+import type { Request } from 'express';
 
 @Controller('course-offerings')
 @UseGuards(AuthGuard('jwt'), RolesGuard)
-@Roles('admin')
 export class CourseOfferingsController {
   constructor(private offeringsService: CourseOfferingsService) {}
 
+  @Get('my')
+  findMine(@Req() req: Request) {
+    const user = (req as any).user;
+    return this.offeringsService.findMine(user.id);
+  }
+
   @Get()
+  @Roles('admin')
   findAll(
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -50,16 +58,19 @@ export class CourseOfferingsController {
   }
 
   @Post()
+  @Roles('admin')
   create(@Body() dto: CreateCourseOfferingDto) {
     return this.offeringsService.create(dto);
   }
 
   @Patch(':id')
+  @Roles('admin')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCourseOfferingDto) {
     return this.offeringsService.update(id, dto);
   }
 
   @Patch(':id/instructor')
+  @Roles('admin')
   assignInstructor(
     @Param('id', ParseUUIDPipe) id: string,
     @Body('instructorId') instructorId: string | null,
@@ -68,6 +79,7 @@ export class CourseOfferingsController {
   }
 
   @Delete(':id')
+  @Roles('admin')
   remove(@Param('id', ParseUUIDPipe) id: string) {
     return this.offeringsService.remove(id);
   }

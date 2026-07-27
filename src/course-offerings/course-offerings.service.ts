@@ -86,6 +86,24 @@ export class CourseOfferingsService {
     };
   }
 
+  async findMine(userId: string) {
+    const result = await this.pool.query(
+      `SELECT co.id, co.subject_id as "subjectId", s.name as "subjectName",
+              co.program_type as "programType", co.language,
+              co.group_number as "groupNumber", co.delivery_type as "deliveryType",
+              co.semester, co.assigned_instructor_id as "assignedInstructorId",
+              u.first_name || ' ' || u.last_name as "instructorName",
+              co.created_at as "createdAt", co.updated_at as "updatedAt"
+       FROM course_offerings co
+       JOIN subjects s ON s.id = co.subject_id
+       LEFT JOIN users u ON u.id = co.assigned_instructor_id
+       WHERE co.assigned_instructor_id = $1
+       ORDER BY s.name, co.program_type, co.group_number`,
+      [userId],
+    );
+    return result.rows;
+  }
+
   async findOne(id: string) {
     const result = await this.pool.query(
       `SELECT co.id, co.subject_id as "subjectId", s.name as "subjectName",

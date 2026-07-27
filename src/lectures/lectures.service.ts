@@ -14,6 +14,7 @@ export class LecturesService {
     status?: string;
     startDate?: string;
     endDate?: string;
+    month?: string;
   }) {
     const conditions: string[] = [];
     const params: any[] = [];
@@ -31,13 +32,20 @@ export class LecturesService {
       conditions.push(`l.status = $${idx++}`);
       params.push(query.status);
     }
-    if (query.startDate) {
+    if (query.month) {
+      // month format: YYYY-MM
       conditions.push(`l.scheduled_date >= $${idx++}`);
-      params.push(query.startDate);
-    }
-    if (query.endDate) {
-      conditions.push(`l.scheduled_date <= $${idx++}`);
-      params.push(query.endDate);
+      params.push(`${query.month}-01`);
+      conditions.push(`l.scheduled_date < ($${idx - 1}::date + interval '1 month')`);
+    } else {
+      if (query.startDate) {
+        conditions.push(`l.scheduled_date >= $${idx++}`);
+        params.push(query.startDate);
+      }
+      if (query.endDate) {
+        conditions.push(`l.scheduled_date <= $${idx++}`);
+        params.push(query.endDate);
+      }
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';

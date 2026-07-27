@@ -11,8 +11,6 @@ import { LecturesModule } from './lectures/lectures.module';
 import { SchedulingModule } from './scheduling/scheduling.module';
 import { InstructorModule } from './instructor/instructor.module';
 import { RescheduleRequestsModule } from './reschedule-requests/reschedule-requests.module';
-import { NotificationsModule } from './notifications/notifications.module';
-import { RealtimeModule } from './realtime/realtime.module';
 import appConfig from './config/app.config';
 
 @Module({
@@ -28,8 +26,6 @@ import appConfig from './config/app.config';
     SchedulingModule,
     InstructorModule,
     RescheduleRequestsModule,
-    NotificationsModule,
-    RealtimeModule,
   ],
   controllers: [AppController],
 })
