@@ -140,7 +140,7 @@ export class RescheduleRequestsService {
       [dto.decision, dto.adminNotes || null, id],
     );
 
-    // If approved, update the lecture
+    // If approved, cancel old lecture and create new one
     if (dto.decision === 'approved') {
       const newDate = dto.newDate || request.proposed_date;
       const newStart = dto.newStart || request.proposed_start;
@@ -150,7 +150,7 @@ export class RescheduleRequestsService {
         throw new BadRequestException('Approved reschedule requires new date/time');
       }
 
-      // Check for conflicts with the new time
+      // Check for conflicts with the new time (exclude cancelled lectures)
       const conflict = await this.pool.query(
         `SELECT id FROM lectures
          WHERE instructor_id = $1
@@ -166,11 +166,23 @@ export class RescheduleRequestsService {
         throw new BadRequestException('Approved time conflicts with another lecture');
       }
 
+      // Cancel the old lecture
       await this.pool.query(
-        `UPDATE lectures
-         SET scheduled_date = $1, start_time = $2, end_time = $3,
-             status = 'rescheduled', updated_at = NOW()
-         WHERE id = $4`,
+        `UPDATE lectures SET status = 'cancelled', updated_at = NOW() WHERE id = $1`,
+        [request.lecture_id],
+      );
+
+      // Create a new lecture at the new date/time
+      const lectureNum = await this.pool.query(
+        `SELECT lecture_number FROM lectures WHERE id = $1`,
+        [request.lecture_id],
+      );
+
+      await this.pool.query(
+        `INSERT INTO lectures
+           (course_offering_id, instructor_id, lecture_number, scheduled_date, start_time, end_time, status)
+         SELECT course_offering_id, instructor_id, lecture_number, $1, $2, $3, 'scheduled'
+         FROM lectures WHERE id = $4`,
         [newDate, newStart, newEnd, request.lecture_id],
       );
     }
