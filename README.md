@@ -1,98 +1,318 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# ACMS Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+**Academy Course Management System** — A RESTful API for managing academic courses, lectures, instructor availability, and rescheduling workflows.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Built with [NestJS](https://nestjs.com/), [PostgreSQL](https://www.postgresql.org/), and [Drizzle ORM](https://orm.drizzle.team/).
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Table of Contents
 
-## Project setup
+- [Tech Stack](#tech-stack)
+- [Architecture](#architecture)
+- [Getting Started](#getting-started)
+- [API Overview](#api-overview)
+- [Database](#database)
+- [Authentication](#authentication)
+- [Makefile Commands](#makefile-commands)
+- [Project Structure](#project-structure)
+- [Environment Variables](#environment-variables)
 
-```bash
-$ npm install
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Runtime | Node.js 22+ |
+| Framework | NestJS 11 |
+| Language | TypeScript 5 |
+| Database | PostgreSQL 17 (via Docker) |
+| ORM | Drizzle ORM |
+| Auth | Passport + JWT (access/refresh tokens) |
+| Validation | class-validator + class-transformer |
+| Hashing | Argon2 |
+| Logging | pino (via nestjs-pino) |
+| Real-time | Socket.IO (optional) |
+
+---
+
+## Architecture
+
+The API follows a modular architecture:
+
+```
+Client → NestJS (REST) → Drizzle ORM → PostgreSQL
 ```
 
-## Compile and run the project
+- **Global prefix:** `/api/v1`
+- **Standard response envelope:** `{ success, data, error, meta }`
+- **Token refresh flow** — 401 triggers automatic refresh via `/auth/refresh`
+- **Validation** — whitelist + forbid-non-whitelisted enabled globally
+
+### Modules
+
+| Module | Description |
+|--------|-------------|
+| **Auth** | Login, token issuance/refresh, password hashing |
+| **Users** | CRUD + role-based access (admin/instructor) |
+| **Subjects** | Subject management |
+| **Course Offerings** | Course creation, instructor assignment |
+| **Lectures** | CRUD, bulk generation, status management |
+| **Scheduling** | Conflict detection, calendar queries |
+| **Availability** | Instructor availability slots |
+| **Reschedule Requests** | Request/review workflow for rescheduling |
+| **Instructor** | Instructor-specific data endpoints |
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 22+
+- Docker & Docker Compose
+- npm
+
+### Quick Setup
 
 ```bash
-# development
-$ npm run start
+# Clone & enter
+cd acms-backend
 
-# watch mode
-$ npm run start:dev
+# One-command setup: install deps, start DB, push schema, seed data
+make setup
 
-# production mode
-$ npm run start:prod
+# Start development server
+make dev
 ```
 
-## Run tests
+The API will be available at `http://localhost:3000/api/v1`.
+
+### Manual Setup
 
 ```bash
-# unit tests
-$ npm run test
+# Install dependencies
+npm install
 
-# e2e tests
-$ npm run test:e2e
+# Start PostgreSQL
+make db-up
 
-# test coverage
-$ npm run test:cov
+# Push schema to database
+npm run db:push
+
+# Seed with sample data
+npm run db:seed
+
+# Start dev server
+npm run start:dev
 ```
 
-## Deployment
+---
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## API Overview
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### Auth
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/api/v1/auth/login` | Login with email/password |
+| POST | `/api/v1/auth/refresh` | Refresh access token |
+
+### Users
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/users` | List users (paginated) |
+| POST | `/api/v1/users` | Create user |
+| PATCH | `/api/v1/users/:id` | Update user |
+| DELETE | `/api/v1/users/:id` | Delete user |
+
+### Subjects
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/subjects` | List subjects |
+| POST | `/api/v1/subjects` | Create subject |
+| PATCH | `/api/v1/subjects/:id` | Update subject |
+| DELETE | `/api/v1/subjects/:id` | Delete subject |
+
+### Course Offerings
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/course-offerings` | List offerings |
+| GET | `/api/v1/course-offerings/:id` | Get offering details |
+| POST | `/api/v1/course-offerings` | Create offering |
+| PATCH | `/api/v1/course-offerings/:id` | Update offering |
+| DELETE | `/api/v1/course-offerings/:id` | Delete offering |
+
+### Lectures
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/lectures` | List lectures (query by `courseOfferingId` or `month` + `instructorId`) |
+| POST | `/api/v1/lectures` | Create single lecture |
+| POST | `/api/v1/lectures/bulk-generate` | Generate lectures in bulk from a schedule |
+| PATCH | `/api/v1/lectures/:id` | Update lecture (date, time, status) |
+| DELETE | `/api/v1/lectures/:id` | Delete lecture |
+
+### Reschedule Requests
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/reschedule-requests` | List requests |
+| POST | `/api/v1/reschedule-requests` | Submit request |
+| PATCH | `/api/v1/reschedule-requests/:id` | Respond (approve/reject) |
+
+### Health
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/health` | Health check |
+
+---
+
+## Database
+
+### Schema
+
+The database uses PostgreSQL with the following tables:
+
+| Table | Description |
+|-------|-------------|
+| `users` | Admin and instructor accounts |
+| `subjects` | Academic subjects |
+| `course_offerings` | Course instances (unique by subject + program + language + group + semester) |
+| `lectures` | Individual lecture slots |
+| `instructor_availability` | Instructor availability windows |
+| `reschedule_requests` | Instructor-initiated reschedule requests |
+| `notifications` | System notifications |
+| `audit_logs` | Activity audit trail |
+
+### Migrations
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+# Generate migration from schema changes
+npm run db:generate
+
+# Apply pending migrations
+npm run db:migrate
+
+# Push schema directly (dev only)
+npm run db:push
+
+# Open Drizzle Studio GUI
+npm run db:studio
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Seed Data
 
-## Resources
+```bash
+npm run db:seed
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+Default accounts:
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+| Email | Password | Role |
+|-------|----------|------|
+| admin@acms.com | admin123 | Admin |
+| instructor1@acms.com | instructor123 | Instructor |
+| instructor2@acms.com | instructor123 | Instructor |
+| instructor3@acms.com | instructor123 | Instructor |
 
-## Support
+---
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+## Authentication
 
-## Stay in touch
+The API uses **JWT access/refresh token pairs**:
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+1. **Login** → receives `accessToken` (15min) + `refreshToken` (7d)
+2. All authenticated endpoints require `Authorization: Bearer <accessToken>`
+3. On 401, the client calls `/auth/refresh` with the refresh token
+4. Roles: `admin` (full access) and `instructor` (limited scope)
+
+---
+
+## Makefile Commands
+
+```bash
+make setup       # First-time setup (install + DB + seed)
+make dev         # Start dev server (watch mode)
+make build       # Build for production
+make start       # Start production server
+make db-up       # Start PostgreSQL container
+make db-down     # Stop PostgreSQL container
+make db-reset    # Destroy and recreate DB (destructive)
+make db-push     # Push schema to DB
+make db-generate # Generate migration files
+make db-migrate  # Generate + apply migrations
+make db-seed     # Seed sample data
+make db-studio   # Open Drizzle Studio
+make lint        # Lint and fix
+make test        # Run unit tests
+make test-cov    # Run tests with coverage
+make clean       # Remove dist + node_modules
+make psql        # Open psql shell in container
+make logs        # Tail Docker logs
+```
+
+---
+
+## Project Structure
+
+```
+src/
+├── main.ts                          # App bootstrap
+├── app.module.ts                    # Root module
+├── app.controller.ts                # Health endpoint
+├── config/
+│   └── app.config.ts                # Environment configuration
+├── common/
+│   ├── response.interceptor.ts      # Standard response wrapper
+│   └── types.ts                     # Shared types
+├── database/
+│   ├── database.module.ts           # DB connection module
+│   ├── seed.ts                      # Seed script
+│   └── schema/                      # Drizzle table definitions
+│       ├── index.ts
+│       ├── users.ts
+│       ├── subjects.ts
+│       ├── course-offerings.ts
+│       ├── lectures.ts
+│       ├── instructor-availability.ts
+│       ├── reschedule-requests.ts
+│       ├── notifications.ts
+│       └── audit-logs.ts
+├── auth/                            # Authentication module
+├── users/                           # User management module
+├── subjects/                        # Subject management module
+├── course-offerings/                # Course offering module
+├── lectures/                        # Lectures module
+├── scheduling/                      # Scheduling & conflict detection
+├── availability/                    # Instructor availability
+├── instructor/                      # Instructor-scoped endpoints
+├── reschedule-requests/             # Reschedule workflow
+├── notifications/                   # Notifications (optional)
+└── realtime/                        # Socket.IO gateway (optional)
+```
+
+---
+
+## Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | `3000` | API server port |
+| `DATABASE_URL` | `postgresql://acms:acms_secret@localhost:5432/acms` | PostgreSQL connection string |
+| `JWT_SECRET` | — | JWT signing secret for access tokens |
+| `JWT_EXPIRES_IN` | `15m` | Access token lifetime |
+| `JWT_REFRESH_SECRET` | — | JWT signing secret for refresh tokens |
+| `JWT_REFRESH_EXPIRES_IN` | `7d` | Refresh token lifetime |
+| `CORS_ORIGIN` | `http://localhost:3000` | Allowed CORS origin |
+
+---
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+MIT
