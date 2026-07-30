@@ -17,4 +17,4 @@ COPY drizzle ./drizzle
 
 EXPOSE 8080
 
-CMD ["sh", "-c", "npx drizzle-kit migrate && node dist/src/main"]
+CMD ["node", "dist/src/main"]
