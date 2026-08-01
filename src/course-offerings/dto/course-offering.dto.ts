@@ -19,7 +19,7 @@ export class CreateCourseOfferingDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^(FALL|SPRING)$/)
+  @Matches(/^(FALL|SPRING|SUMMER)$/)
   semester?: string; // required if internal
 
   @IsOptional()
@@ -51,7 +51,7 @@ export class UpdateCourseOfferingDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^(FALL|SPRING)$/)
+  @Matches(/^(FALL|SPRING|SUMMER)$/)
   semester?: string;
 
   @IsOptional()
