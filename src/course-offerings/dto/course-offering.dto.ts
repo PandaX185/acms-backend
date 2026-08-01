@@ -12,7 +12,6 @@ export class CreateCourseOfferingDto {
 
   @IsInt()
   @Min(1)
-  @Max(9)
   groupNumber: number;
 
   @IsIn(['internal', 'external'])
@@ -44,7 +43,6 @@ export class UpdateCourseOfferingDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(9)
   groupNumber?: number;
 
   @IsOptional()
