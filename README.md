@@ -1,318 +1,113 @@
-# ACMS Backend
+# ACMS Backend — Academy Course Management API
 
-**Academy Course Management System** — A RESTful API for managing academic courses, lectures, instructor availability, and rescheduling workflows.
+API for **ACMS**, the operations system an academy uses to run its course schedule: subjects, course offerings by program/language/group/semester, lecture calendars, instructor availability, conflict detection, and reschedule approvals.
 
-Built with [NestJS](https://nestjs.com/), [PostgreSQL](https://www.postgresql.org/), and [Drizzle ORM](https://orm.drizzle.team/).
+Admins manage the catalogue and schedule; instructors see their assigned courses, their personal calendar, and submit reschedule requests for approval.
 
----
+## At a glance
 
-## Table of Contents
+| | |
+|---|---|
+| **Routes** | 50 HTTP route handlers under `/api/v1` |
+| **Modules** | 9 feature modules — auth, users, subjects, course offerings, lectures, scheduling, availability, instructor, reschedule requests |
+| **Database** | PostgreSQL 17 with 8 tables managed by Drizzle ORM |
+| **Roles** | `admin` and `instructor`, enforced by JWT guard + role guard |
+| **Tokens** | Access token 15m, refresh token 7d; Argon2 password hashing |
+| **Deploy config** | Dockerfile, Docker Compose for PostgreSQL, Fly.io `fly.toml` |
 
-- [Tech Stack](#tech-stack)
-- [Architecture](#architecture)
-- [Getting Started](#getting-started)
-- [API Overview](#api-overview)
-- [Database](#database)
-- [Authentication](#authentication)
-- [Makefile Commands](#makefile-commands)
-- [Project Structure](#project-structure)
-- [Environment Variables](#environment-variables)
+## Features
 
----
+- **Authentication** — email/password login, JWT access and refresh tokens, `GET /auth/me`, role-aware guards, Argon2 hashing, seeded admin and instructor accounts.
+- **Users** — admin-only user management with paginated listing, create, update, and delete.
+- **Subjects** — CRUD plus archive/unarchive, so retired subjects can stay attached to historical offerings.
+- **Course offerings** — create course instances keyed by subject, program, language, group, and semester; assign or unassign an instructor; update and delete; instructors can fetch their own offerings.
+- **Lectures** — single create, update, delete, and list filters by course offering, month, and instructor. Bulk generation creates a term's lecture slots from a weekly schedule in one request. Lecture status supports scheduled, completed, and cancelled.
+- **Scheduling** — propose dates/times and run conflict detection before committing a schedule; query an instructor's calendar for a date range.
+- **Instructor availability** — weekly availability windows per instructor with create, list, update, delete, and an instructor-scoped lookup.
+- **Reschedule workflow** — instructors submit a request with a proposed date and time linked to a scheduled lecture. Admins list pending/resolved requests, filter by status, and resolve with `approved` or `rejected`. Approving a request cancels the original lecture and creates the replacement in one transaction; only pending requests can be resolved.
+- **Instructor views** — dedicated endpoints for the instructor's profile, availability, lectures, and offerings.
+- **Consistent API behaviour** — global `api/v1` prefix, uniform `{ success, data, error, meta }` response envelope, strict validation (`whitelist` + `forbidNonWhitelisted`), pagination metadata, and pino request logging.
 
-## Tech Stack
+## API overview
 
-| Layer | Technology |
-|-------|-----------|
-| Runtime | Node.js 22+ |
-| Framework | NestJS 11 |
-| Language | TypeScript 5 |
-| Database | PostgreSQL 17 (via Docker) |
-| ORM | Drizzle ORM |
-| Auth | Passport + JWT (access/refresh tokens) |
-| Validation | class-validator + class-transformer |
-| Hashing | Argon2 |
-| Logging | pino (via nestjs-pino) |
-| Real-time | Socket.IO (optional) |
+Base path: `/api/v1`.
 
----
-
-## Architecture
-
-The API follows a modular architecture:
-
-```
-Client → NestJS (REST) → Drizzle ORM → PostgreSQL
-```
-
-- **Global prefix:** `/api/v1`
-- **Standard response envelope:** `{ success, data, error, meta }`
-- **Token refresh flow** — 401 triggers automatic refresh via `/auth/refresh`
-- **Validation** — whitelist + forbid-non-whitelisted enabled globally
-
-### Modules
-
-| Module | Description |
-|--------|-------------|
-| **Auth** | Login, token issuance/refresh, password hashing |
-| **Users** | CRUD + role-based access (admin/instructor) |
-| **Subjects** | Subject management |
-| **Course Offerings** | Course creation, instructor assignment |
-| **Lectures** | CRUD, bulk generation, status management |
-| **Scheduling** | Conflict detection, calendar queries |
-| **Availability** | Instructor availability slots |
-| **Reschedule Requests** | Request/review workflow for rescheduling |
-| **Instructor** | Instructor-specific data endpoints |
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js 22+
-- Docker & Docker Compose
-- npm
-
-### Quick Setup
-
-```bash
-# Clone & enter
-cd acms-backend
-
-# One-command setup: install deps, start DB, push schema, seed data
-make setup
-
-# Start development server
-make dev
-```
-
-The API will be available at `http://localhost:3000/api/v1`.
-
-### Manual Setup
-
-```bash
-# Install dependencies
-npm install
-
-# Start PostgreSQL
-make db-up
-
-# Push schema to database
-npm run db:push
-
-# Seed with sample data
-npm run db:seed
-
-# Start dev server
-npm run start:dev
-```
-
----
-
-## API Overview
-
-### Auth
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/v1/auth/login` | Login with email/password |
-| POST | `/api/v1/auth/refresh` | Refresh access token |
-
-### Users
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/users` | List users (paginated) |
-| POST | `/api/v1/users` | Create user |
-| PATCH | `/api/v1/users/:id` | Update user |
-| DELETE | `/api/v1/users/:id` | Delete user |
-
-### Subjects
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/subjects` | List subjects |
-| POST | `/api/v1/subjects` | Create subject |
-| PATCH | `/api/v1/subjects/:id` | Update subject |
-| DELETE | `/api/v1/subjects/:id` | Delete subject |
-
-### Course Offerings
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/course-offerings` | List offerings |
-| GET | `/api/v1/course-offerings/:id` | Get offering details |
-| POST | `/api/v1/course-offerings` | Create offering |
-| PATCH | `/api/v1/course-offerings/:id` | Update offering |
-| DELETE | `/api/v1/course-offerings/:id` | Delete offering |
-
-### Lectures
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/lectures` | List lectures (query by `courseOfferingId` or `month` + `instructorId`) |
-| POST | `/api/v1/lectures` | Create single lecture |
-| POST | `/api/v1/lectures/bulk-generate` | Generate lectures in bulk from a schedule |
-| PATCH | `/api/v1/lectures/:id` | Update lecture (date, time, status) |
-| DELETE | `/api/v1/lectures/:id` | Delete lecture |
-
-### Reschedule Requests
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/reschedule-requests` | List requests |
-| POST | `/api/v1/reschedule-requests` | Submit request |
-| PATCH | `/api/v1/reschedule-requests/:id` | Respond (approve/reject) |
-
-### Health
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/v1/health` | Health check |
-
----
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /auth/login`, `POST /auth/refresh`, `GET /auth/me` |
+| Users (admin) | `GET /users`, `GET /users/:id`, `POST /users`, `PATCH /users/:id`, `DELETE /users/:id` |
+| Subjects | `GET /subjects`, `GET /subjects/:id`, `POST /subjects`, `PATCH /subjects/:id`, `PATCH /subjects/:id/archive`, `PATCH /subjects/:id/unarchive`, `DELETE /subjects/:id` |
+| Course offerings | `GET /course-offerings`, `GET /course-offerings/my`, `GET /course-offerings/:id`, `POST /course-offerings`, `PATCH /course-offerings/:id`, `PATCH /course-offerings/:id/instructor`, `DELETE /course-offerings/:id` |
+| Lectures | `GET /lectures`, `GET /lectures/:id`, `POST /lectures`, `POST /lectures/bulk-generate`, `PATCH /lectures/:id`, `DELETE /lectures/:id` |
+| Scheduling | `POST /scheduling/propose`, `POST /scheduling/conflicts`, `GET /scheduling/instructor/:id` |
+| Availability | `GET /availability`, `GET /availability/instructor/:instructorId`, `POST /availability`, `PATCH /availability/:id`, `DELETE /availability/:id` |
+| Instructor | `GET /instructor/me`, `GET /instructor/availability`, `GET /instructor/lectures`, `GET /instructor/offerings` |
+| Reschedule requests | `GET /reschedule-requests`, `GET /reschedule-requests/:id`, `POST /reschedule-requests`, `PATCH /reschedule-requests/:id/resolve` |
+| Health | `GET /health` |
 
 ## Database
 
-### Schema
+| Table | Purpose |
+|---|---|
+| `users` | Admin and instructor accounts with roles |
+| `subjects` | Subject catalogue with archive state |
+| `course_offerings` | Course instances — unique per subject, program, language, group, and semester |
+| `lectures` | Scheduled lecture slots with instructor, time range, and status |
+| `instructor_availability` | Weekly availability windows per instructor |
+| `reschedule_requests` | Request, proposed slot, decision, admin notes, resolution timestamp |
+| `notifications` | Notification records |
+| `audit_logs` | Activity audit records |
 
-The database uses PostgreSQL with the following tables:
+Migrations are generated from the Drizzle schema (`npm run db:generate`) and applied with `npm run db:migrate`. For local development `make setup` installs dependencies, starts PostgreSQL, pushes the schema, and seeds demo data.
 
-| Table | Description |
-|-------|-------------|
-| `users` | Admin and instructor accounts |
-| `subjects` | Academic subjects |
-| `course_offerings` | Course instances (unique by subject + program + language + group + semester) |
-| `lectures` | Individual lecture slots |
-| `instructor_availability` | Instructor availability windows |
-| `reschedule_requests` | Instructor-initiated reschedule requests |
-| `notifications` | System notifications |
-| `audit_logs` | Activity audit trail |
+## Stack
 
-### Migrations
+| Layer | Technology |
+|---|---|
+| Runtime | Node.js 22+, TypeScript 5 |
+| Framework | NestJS 11 |
+| Database | PostgreSQL 17, Drizzle ORM |
+| Auth | Passport JWT (access + refresh), Argon2 |
+| Validation | class-validator, class-transformer |
+| Logging | pino via nestjs-pino |
+| Deployment | Docker, Docker Compose, Fly.io |
+
+## Quick start
 
 ```bash
-# Generate migration from schema changes
-npm run db:generate
+npm install
+make setup     # start PostgreSQL, push schema, seed data
+make dev       # http://localhost:3000/api/v1
+```
 
-# Apply pending migrations
-npm run db:migrate
+Or step by step:
 
-# Push schema directly (dev only)
+```bash
+make db-up
 npm run db:push
-
-# Open Drizzle Studio GUI
-npm run db:studio
-```
-
-### Seed Data
-
-```bash
 npm run db:seed
+npm run start:dev
 ```
 
-Default accounts:
+Seeded local accounts:
 
 | Email | Password | Role |
-|-------|----------|------|
-| admin@acms.com | admin123 | Admin |
-| instructor1@acms.com | instructor123 | Instructor |
-| instructor2@acms.com | instructor123 | Instructor |
-| instructor3@acms.com | instructor123 | Instructor |
+|---|---|---|
+| `admin@acms.com` | `admin123` | Admin |
+| `instructor1@acms.com` | `instructor123` | Instructor |
 
----
+Environment variables:
 
-## Authentication
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3000` | API port |
+| `DATABASE_URL` | `postgresql://acms:acms_secret@localhost:5432/acms` | PostgreSQL connection |
+| `JWT_SECRET` | — | Access-token signing key |
+| `JWT_EXPIRES_IN` | `15m` | Access-token lifetime |
+| `JWT_REFRESH_SECRET` | — | Refresh-token signing key |
+| `JWT_REFRESH_EXPIRES_IN` | `7d` | Refresh-token lifetime |
+| `CORS_ORIGIN` | `http://localhost:3000` | Allowed web origin |
 
-The API uses **JWT access/refresh token pairs**:
+## Related
 
-1. **Login** → receives `accessToken` (15min) + `refreshToken` (7d)
-2. All authenticated endpoints require `Authorization: Bearer <accessToken>`
-3. On 401, the client calls `/auth/refresh` with the refresh token
-4. Roles: `admin` (full access) and `instructor` (limited scope)
-
----
-
-## Makefile Commands
-
-```bash
-make setup       # First-time setup (install + DB + seed)
-make dev         # Start dev server (watch mode)
-make build       # Build for production
-make start       # Start production server
-make db-up       # Start PostgreSQL container
-make db-down     # Stop PostgreSQL container
-make db-reset    # Destroy and recreate DB (destructive)
-make db-push     # Push schema to DB
-make db-generate # Generate migration files
-make db-migrate  # Generate + apply migrations
-make db-seed     # Seed sample data
-make db-studio   # Open Drizzle Studio
-make lint        # Lint and fix
-make test        # Run unit tests
-make test-cov    # Run tests with coverage
-make clean       # Remove dist + node_modules
-make psql        # Open psql shell in container
-make logs        # Tail Docker logs
-```
-
----
-
-## Project Structure
-
-```
-src/
-├── main.ts                          # App bootstrap
-├── app.module.ts                    # Root module
-├── app.controller.ts                # Health endpoint
-├── config/
-│   └── app.config.ts                # Environment configuration
-├── common/
-│   ├── response.interceptor.ts      # Standard response wrapper
-│   └── types.ts                     # Shared types
-├── database/
-│   ├── database.module.ts           # DB connection module
-│   ├── seed.ts                      # Seed script
-│   └── schema/                      # Drizzle table definitions
-│       ├── index.ts
-│       ├── users.ts
-│       ├── subjects.ts
-│       ├── course-offerings.ts
-│       ├── lectures.ts
-│       ├── instructor-availability.ts
-│       ├── reschedule-requests.ts
-│       ├── notifications.ts
-│       └── audit-logs.ts
-├── auth/                            # Authentication module
-├── users/                           # User management module
-├── subjects/                        # Subject management module
-├── course-offerings/                # Course offering module
-├── lectures/                        # Lectures module
-├── scheduling/                      # Scheduling & conflict detection
-├── availability/                    # Instructor availability
-├── instructor/                      # Instructor-scoped endpoints
-├── reschedule-requests/             # Reschedule workflow
-├── notifications/                   # Notifications (optional)
-└── realtime/                        # Socket.IO gateway (optional)
-```
-
----
-
-## Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PORT` | `3000` | API server port |
-| `DATABASE_URL` | `postgresql://acms:acms_secret@localhost:5432/acms` | PostgreSQL connection string |
-| `JWT_SECRET` | — | JWT signing secret for access tokens |
-| `JWT_EXPIRES_IN` | `15m` | Access token lifetime |
-| `JWT_REFRESH_SECRET` | — | JWT signing secret for refresh tokens |
-| `JWT_REFRESH_EXPIRES_IN` | `7d` | Refresh token lifetime |
-| `CORS_ORIGIN` | `http://localhost:3000` | Allowed CORS origin |
-
----
-
-## License
-
-MIT
+- [acms-frontend](https://github.com/PandaX185/acms-frontend) — bilingual admin and instructor web portal; live at [acms-frontend-two.vercel.app](https://acms-frontend-two.vercel.app).
